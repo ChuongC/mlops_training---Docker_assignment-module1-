@@ -1,0 +1,35 @@
+# Git
+.git
+.gitignore
+
+# OS / IDE
+*.DS_Store
+*.iml
+
+# Build artifacts
+target/
+node_modules/
+dist/
+
+# Docs
+*.md
+
+# Docker
+src/main/docker/
+.dockerignore
+
+# Logs & env
+*.log
+.env
+
+
+
+# .dockerignore
+# .gitignore
+# *.DS_Store
+# target/
+# *.iml
+# *.md
+# src/main/docker/
+
+

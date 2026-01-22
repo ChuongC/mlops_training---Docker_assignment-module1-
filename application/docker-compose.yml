@@ -1,0 +1,171 @@
+version: '3.8'
+
+services:
+  # MongoDB for service-one
+  service-one-db:
+    image: mongo:3.7
+    container_name: service-one-db
+    hostname: serviceonedb
+    ports:
+      - "27017:27017"
+    networks:
+      - backend
+    environment:
+      MONGODB_USER: service-one
+      MONGODB_PASS: service-one
+      MONGO_DATA_DIR: /data/db
+      MONGO_LOG_DIR: /dev/null
+    volumes:
+      - mongodata:/data/db
+    command: mongod --smallfiles
+    privileged: true
+    stdin_open: true
+    tty: true
+
+  # MySQL for service-two
+  service-two-db:
+    image: mysql:5.7
+    container_name: service-two-db
+    hostname: servicetwodb
+    ports:
+      - "3310:3306"
+    networks:
+      - backend
+    environment:
+      MYSQL_ROOT_PASSWORD: root123
+      MYSQL_DATABASE: service-two
+      MYSQL_USER: service-two
+      MYSQL_PASSWORD: service-two
+    privileged: true
+    stdin_open: true
+    tty: true
+
+  # Consul - Service Discovery
+  consul:
+    image: consul:1.7.3
+    container_name: consul
+    hostname: consul
+    ports:
+      - "8500:8500"
+      - "8600:8600"
+    networks:
+      - backend
+    volumes:
+      - consul-data:/consul/data
+    command: agent -server -client 0.0.0.0 -ui -bootstrap-expect=1 -data-dir=consul/data -datacenter=blr
+    privileged: true
+    stdin_open: true
+    tty: true
+
+  # RabbitMQ - Message Queue
+  rabbit-mq:
+    image: rabbitmq:3.8-management-alpine
+    container_name: rabbit-mq
+    hostname: rabbitmq
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+    networks:
+      - backend
+    environment:
+      CLUSTERED: "true"
+      RAM_NODE: "true"
+      CLUSTER_WITH: rabbit
+      RABBITMQ_DEFAULT_USER: docker
+      RABBITMQ_DEFAULT_PASS: docker
+    privileged: true
+    stdin_open: true
+    tty: true
+
+  # API Gateway
+  api-gateway:
+    build:
+      context: ./api-gateway
+      dockerfile: Dockerfile
+    image: build_api-gateway:latest
+    container_name: api-gateway
+    hostname: api-gateway
+    ports:
+      - "8080:8080"
+    networks:
+      - backend
+    environment:
+      SPRING_PROFILES_ACTIVE: docker
+    depends_on:
+      - consul
+      - rabbit-mq
+    privileged: true
+    stdin_open: true
+    tty: true
+
+  # Service One
+  service-one:
+    build:
+      context: ./service-one
+      dockerfile: Dockerfile
+    image: build_service-one:latest
+    container_name: service-one
+    hostname: service-one
+    ports:
+      - "8082:8082"
+    networks:
+      - backend
+    environment:
+      SPRING_PROFILES_ACTIVE: docker
+    depends_on:
+      - service-one-db
+      - consul
+      - rabbit-mq
+    privileged: true
+    stdin_open: true
+    tty: true
+
+  # Service Two
+  service-two:
+    build:
+      context: ./service-two
+      dockerfile: Dockerfile
+    image: build_service-two:latest
+    container_name: service-two
+    hostname: service-two
+    ports:
+      - "8084:8084"
+    networks:
+      - backend
+    environment:
+      SPRING_PROFILES_ACTIVE: docker
+    depends_on:
+      - service-two-db
+      - consul
+      - rabbit-mq
+    privileged: true
+    stdin_open: true
+    tty: true
+
+  # Web Application
+  web-application:
+    build:
+      context: ./web-application
+      dockerfile: Dockerfile
+    image: build_web-application:latest
+    container_name: web-application
+    ports:
+      - "80:4200"
+    networks:
+      - frontend
+    volumes:
+      - dist:/usr/share/nginx/html
+    privileged: true
+    stdin_open: true
+    tty: true
+
+networks:
+  backend:
+    driver: bridge
+  frontend:
+    driver: bridge
+
+volumes:
+  mongodata:
+  consul-data:
+  dist:
